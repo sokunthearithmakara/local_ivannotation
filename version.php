@@ -25,8 +25,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component    = 'local_ivannotation';
-$plugin->release      = '1.8';
-$plugin->version      = 2026100100;
+$plugin->release      = '1.8.1';
+$plugin->version      = 2026120900;
 $plugin->requires     = 2021112800;
 $plugin->supported    = [401, 503];
 $plugin->maturity     = MATURITY_STABLE;

@@ -39,14 +39,17 @@ class add extends external_api {
      */
     public static function execute_parameters(): external_function_parameters {
         return new external_function_parameters([
-            'annotationdata' => new external_value(PARAM_TEXT, 'The data of the annotation'),
+            'annotationdata' => new external_value(PARAM_TEXT, 'JSON with the contextid and annotationid of the activity'),
         ]);
     }
 
     /**
      * Implementation of web service local_ivannotation_add
      *
-     * @param string $annotationdata The data of the annotation
+     * Only the activity context and the interactive video instance id are taken from the client.
+     * Every other field is set on the server, so the caller cannot write arbitrary columns.
+     *
+     * @param string $annotationdata JSON with the contextid and annotationid of the activity
      * @return array
      */
     public static function execute($annotationdata) {
@@ -56,27 +59,56 @@ class add extends external_api {
             'annotationdata' => $annotationdata,
         ]);
 
-        require_login();
+        $input = json_decode($params['annotationdata'], true);
+        $contextid = clean_param($input['contextid'] ?? 0, PARAM_INT);
+        $annotationid = clean_param($input['annotationid'] ?? 0, PARAM_INT);
 
-        $data = json_decode($annotationdata, true);
-        $courseid = $data['courseid'];
+        $context = \context::instance_by_id($contextid, MUST_EXIST);
+        if ($context->contextlevel != CONTEXT_MODULE) {
+            throw new \invalid_parameter_exception('contextid must be an activity context');
+        }
+        self::validate_context($context);
+        require_capability('mod/interactivevideo:edit', $context);
+
+        $cm = get_coursemodule_from_id('interactivevideo', $context->instanceid, 0, false, MUST_EXIST);
+        if ($cm->instance != $annotationid) {
+            throw new \invalid_parameter_exception('annotationid does not match the activity context');
+        }
+
+        $data = [];
         $defaults = $DB->get_record(
             'interactivevideo_defaults',
-            ['courseid' => $courseid, 'type' => 'annotation'],
+            ['courseid' => $cm->course, 'type' => 'annotation'],
             '*',
             IGNORE_MISSING
         );
         if ($defaults) {
+            $protected = ['id', 'courseid', 'type', 'timestamp', 'content', 'timecreated', 'timemodified'];
             foreach ($defaults as $key => $value) {
-                $data[$key] = $value;
+                if (!in_array($key, $protected)) {
+                    $data[$key] = $value;
+                }
             }
+        } else {
+            $data['hascompletion'] = 0;
+            $data['advanced'] = json_encode([
+                'visiblebeforecompleted' => '1',
+                'visibleaftercompleted' => null,
+                'clickablebeforecompleted' => '1',
+                'clickableaftercompleted' => null,
+                'replaybehavior' => '1',
+            ]);
         }
-        $data['courseid'] = $courseid;
+        $data['title'] = get_string('pluginname', 'local_ivannotation');
+        $data['contextid'] = $context->id;
+        $data['cmid'] = $cm->id;
+        $data['courseid'] = $cm->course;
+        $data['annotationid'] = $cm->instance;
         $data['timestamp'] = -1; // Default timestamp for analytics.
         $data['type'] = 'annotation';
         $data['content'] = ''; // Default content for annotation.
         $data['timecreated'] = time();
-        $data['timemodified'] = time();
+        $data['timemodified'] = $data['timecreated'];
         $data['id'] = $DB->insert_record('interactivevideo_items', (object)$data);
         $data['formattedtitle'] = get_string('pluginname', 'local_ivannotation');
         return [

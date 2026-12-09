@@ -31,7 +31,8 @@ $functions = [
     'local_ivannotation_add' => [
         'classname' => local_ivannotation\external\add::class,
         'description' => 'Add a new annotation canvas',
-        'type' => 'read',
+        'type' => 'write',
+        'capabilities' => 'mod/interactivevideo:edit',
         'ajax' => true,
         'services' => [MOODLE_OFFICIAL_MOBILE_SERVICE],
     ],

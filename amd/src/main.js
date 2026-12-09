@@ -2599,28 +2599,14 @@ export default class Annotation extends Base {
     /**
      * Add an annotation to the annotation list without the form as other annotation
      * @param {Array} annotations Array of annotations
-     * @param {Number} timestamp timestamp
-     * @param {Number} coursemodule Course module id
      * @returns void
      */
-    async addAnnotation(annotations, timestamp, coursemodule) {
+    async addAnnotation(annotations) {
         let self = this;
+        // The server sets every other field from the activity context.
         let data = {
-            title: self.prop.title,
-            timestamp: -1,
             contextid: M.cfg.contextid,
-            type: self.prop.name,
-            courseid: self.course,
-            cmid: coursemodule,
             annotationid: self.interaction,
-            hascompletion: 0,
-            advanced: JSON.stringify({
-                "visiblebeforecompleted": "1",
-                "visibleaftercompleted": null,
-                "clickablebeforecompleted": "1",
-                "clickableaftercompleted": null,
-                "replaybehavior": "1",
-            }),
         };
         let ajax = await Ajax.call([{
             methodname: 'local_ivannotation_add',
